@@ -2,6 +2,7 @@ import express from 'express';
 import mongoose from 'mongoose';
 import Customer from '../models/Customer.js';
 import Job from '../models/Job.js';
+import { checkText } from '../utils/checkText.js';
 
 const router = express.Router();
 
@@ -12,6 +13,43 @@ function pickJobFields(body) {
   return Object.fromEntries(
     Object.entries(body ?? {}).filter(([key]) => JOB_FIELDS.includes(key))
   );
+}
+
+const STATUSES = Job.schema.path('status').enumValues;
+
+// True for a real calendar date like 2027-01-15, with or without a time.
+// JavaScript would quietly turn 2027-02-30 into March 2, so check the day too.
+function isValidDate(value) {
+  if (typeof value !== 'string') return false;
+  const match = value.match(/^(\d{4}-\d{2}-\d{2})(T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})?)?$/);
+  if (!match || Number.isNaN(Date.parse(value))) return false;
+  const day = new Date(`${match[1]}T00:00:00Z`);
+  return !Number.isNaN(day.getTime()) && day.toISOString().startsWith(match[1]);
+}
+
+// One check per field. Each returns a message, or null if the value is fine.
+const JOB_CHECKS = {
+  customer: (value) => {
+    if (value === undefined) return 'Customer is required';
+    return typeof value === 'string' && /^[0-9a-f]{24}$/i.test(value) ? null : 'Customer must be a valid customer id';
+  },
+  description: (value) => checkText(value, 'Description', 200),
+  address: (value) => checkText(value, 'Address', 200),
+  status: (value) => (STATUSES.includes(value) ? null : `Status must be one of: ${STATUSES.join(', ')}`),
+  price: (value) => (Number.isFinite(value) && value >= 0 ? null : 'Price must be a number of 0 or more'),
+  paid: (value) => (typeof value === 'boolean' ? null : 'Paid must be true or false'),
+  scheduledDate: (value) => (isValidDate(value) ? null : 'Scheduled date must be a valid date, like 2027-01-15'),
+};
+
+// Check the fields that were sent, plus any required ones. Returns the first problem, or null.
+function findJobProblem(fields, required = []) {
+  for (const name of JOB_FIELDS) {
+    if (name in fields || required.includes(name)) {
+      const problem = JOB_CHECKS[name](fields[name]);
+      if (problem) return problem;
+    }
+  }
+  return null;
 }
 
 // Find a job by id. A badly formed id counts as not found.
@@ -34,11 +72,13 @@ router.get('/:id', async (req, res) => {
 
 // Create a job
 router.post('/', async (req, res) => {
-  const customer = req.body?.customer;
-  if (customer && mongoose.isValidObjectId(customer) && !(await Customer.exists({ _id: customer }))) {
+  const fields = pickJobFields(req.body);
+  const problem = findJobProblem(fields, ['customer', 'description', 'address']);
+  if (problem) return res.status(400).json({ error: problem });
+  if (!(await Customer.exists({ _id: fields.customer }))) {
     return res.status(400).json({ error: 'Customer not found' });
   }
-  const job = await Job.create(pickJobFields(req.body));
+  const job = await Job.create(fields);
   res.status(201).json(job);
 });
 
@@ -51,8 +91,9 @@ router.put('/:id', async (req, res) => {
   if (Object.keys(updates).length === 0) {
     return res.status(400).json({ error: 'Provide at least one field to update' });
   }
-  const { customer } = updates;
-  if (customer && mongoose.isValidObjectId(customer) && !(await Customer.exists({ _id: customer }))) {
+  const problem = findJobProblem(updates);
+  if (problem) return res.status(400).json({ error: problem });
+  if (updates.customer && !(await Customer.exists({ _id: updates.customer }))) {
     return res.status(400).json({ error: 'Customer not found' });
   }
   // Updates skip the model's rules unless runValidators is on
