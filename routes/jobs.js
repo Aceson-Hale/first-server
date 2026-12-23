@@ -15,6 +15,13 @@ function pickJobFields(body) {
   );
 }
 
+// Page size for the job list
+const DEFAULT_LIMIT = 20;
+const MAX_LIMIT = 100;
+
+// One or more field names separated by spaces, each with an optional leading -
+const SORT_FORMAT = /^-?\w+( -?\w+)*$/;
+
 const STATUSES = Job.schema.path('status').enumValues;
 
 // True for a real calendar date like 2027-01-15, with or without a time.
@@ -54,12 +61,26 @@ function findJobProblem(fields, required = []) {
 
 // Find a job by id. A badly formed id counts as not found.
 async function findJob(id) {
-  return mongoose.isValidObjectId(id) ? Job.findById(id) : null;
+  return mongoose.isValidObjectId(id) ? Job.findById(id).populate('customer') : null;
 }
 
-// List all jobs
+// List jobs. Optional query: paid, sort (like price or -price), page and limit
 router.get('/', async (req, res) => {
-  const jobs = await Job.find();
+  const filter = {};
+  // Query values are strings, so turn paid into a real boolean
+  if (req.query.paid !== undefined) filter.paid = req.query.paid === 'true';
+
+  const sort = req.query.sort || '-createdAt';
+  if (typeof sort !== 'string' || !SORT_FORMAT.test(sort)) {
+    return res.status(400).json({ error: 'Sort must be a field name, like price or -price' });
+  }
+
+  const page = Math.max(parseInt(req.query.page, 10) || 1, 1);
+  const requestedLimit = parseInt(req.query.limit, 10);
+  const limit = Math.min(requestedLimit >= 1 ? requestedLimit : DEFAULT_LIMIT, MAX_LIMIT);
+  const skip = (page - 1) * limit;
+
+  const jobs = await Job.find(filter).sort(sort).limit(limit).skip(skip).populate('customer');
   res.json(jobs);
 });
 
