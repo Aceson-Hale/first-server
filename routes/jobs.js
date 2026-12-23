@@ -1,8 +1,8 @@
 import express from 'express';
-import mongoose from 'mongoose';
 import Customer from '../models/Customer.js';
 import Job from '../models/Job.js';
 import { checkText } from '../utils/checkText.js';
+import { sendError } from '../utils/sendError.js';
 
 const router = express.Router();
 
@@ -59,78 +59,87 @@ function findJobProblem(fields, required = []) {
   return null;
 }
 
-// Find a job by id. A badly formed id counts as not found.
-async function findJob(id) {
-  return mongoose.isValidObjectId(id) ? Job.findById(id).populate('customer') : null;
-}
-
 // List jobs. Optional query: paid, sort (like price or -price), page and limit
 router.get('/', async (req, res) => {
-  const filter = {};
-  // Query values are strings, so turn paid into a real boolean
-  if (req.query.paid !== undefined) filter.paid = req.query.paid === 'true';
+  try {
+    const filter = {};
+    // Query values are strings, so turn paid into a real boolean
+    if (req.query.paid !== undefined) filter.paid = req.query.paid === 'true';
 
-  const sort = req.query.sort || '-createdAt';
-  if (typeof sort !== 'string' || !SORT_FORMAT.test(sort)) {
-    return res.status(400).json({ error: 'Sort must be a field name, like price or -price' });
+    const sort = req.query.sort || '-createdAt';
+    if (typeof sort !== 'string' || !SORT_FORMAT.test(sort)) {
+      return res.status(400).json({ error: 'Sort must be a field name, like price or -price' });
+    }
+
+    const page = Math.max(parseInt(req.query.page, 10) || 1, 1);
+    const requestedLimit = parseInt(req.query.limit, 10);
+    const limit = Math.min(requestedLimit >= 1 ? requestedLimit : DEFAULT_LIMIT, MAX_LIMIT);
+    const skip = (page - 1) * limit;
+
+    const jobs = await Job.find(filter).sort(sort).limit(limit).skip(skip).populate('customer');
+    res.json(jobs);
+  } catch (err) {
+    sendError(err, res);
   }
-
-  const page = Math.max(parseInt(req.query.page, 10) || 1, 1);
-  const requestedLimit = parseInt(req.query.limit, 10);
-  const limit = Math.min(requestedLimit >= 1 ? requestedLimit : DEFAULT_LIMIT, MAX_LIMIT);
-  const skip = (page - 1) * limit;
-
-  const jobs = await Job.find(filter).sort(sort).limit(limit).skip(skip).populate('customer');
-  res.json(jobs);
 });
 
 // Get one job by id
 router.get('/:id', async (req, res) => {
-  const job = await findJob(req.params.id);
-  if (!job) return res.status(404).json({ error: 'Job not found' });
-  res.status(200).json(job);
+  try {
+    const job = await Job.findById(req.params.id).populate('customer');
+    if (!job) return res.status(404).json({ error: 'Not found' });
+    res.status(200).json(job);
+  } catch (err) {
+    sendError(err, res);
+  }
 });
 
 // Create a job
 router.post('/', async (req, res) => {
-  const fields = pickJobFields(req.body);
-  const problem = findJobProblem(fields, ['customer', 'description', 'address']);
-  if (problem) return res.status(400).json({ error: problem });
-  if (!(await Customer.exists({ _id: fields.customer }))) {
-    return res.status(400).json({ error: 'Customer not found' });
+  try {
+    const fields = pickJobFields(req.body);
+    const problem = findJobProblem(fields, ['customer', 'description', 'address']);
+    if (problem) return res.status(400).json({ error: problem });
+    if (!(await Customer.exists({ _id: fields.customer }))) {
+      return res.status(400).json({ error: 'Customer not found' });
+    }
+    const job = await Job.create(fields);
+    res.status(201).json(job);
+  } catch (err) {
+    sendError(err, res);
   }
-  const job = await Job.create(fields);
-  res.status(201).json(job);
 });
 
 // Update a job by id
 router.put('/:id', async (req, res) => {
-  if (!mongoose.isValidObjectId(req.params.id)) {
-    return res.status(404).json({ error: 'Job not found' });
+  try {
+    const updates = pickJobFields(req.body);
+    if (Object.keys(updates).length === 0) {
+      return res.status(400).json({ error: 'Provide at least one field to update' });
+    }
+    const problem = findJobProblem(updates);
+    if (problem) return res.status(400).json({ error: problem });
+    if (updates.customer && !(await Customer.exists({ _id: updates.customer }))) {
+      return res.status(400).json({ error: 'Customer not found' });
+    }
+    // Updates skip the model's rules unless runValidators is on
+    const job = await Job.findByIdAndUpdate(req.params.id, updates, { returnDocument: 'after', runValidators: true });
+    if (!job) return res.status(404).json({ error: 'Not found' });
+    res.json(job);
+  } catch (err) {
+    sendError(err, res);
   }
-  const updates = pickJobFields(req.body);
-  if (Object.keys(updates).length === 0) {
-    return res.status(400).json({ error: 'Provide at least one field to update' });
-  }
-  const problem = findJobProblem(updates);
-  if (problem) return res.status(400).json({ error: problem });
-  if (updates.customer && !(await Customer.exists({ _id: updates.customer }))) {
-    return res.status(400).json({ error: 'Customer not found' });
-  }
-  // Updates skip the model's rules unless runValidators is on
-  const job = await Job.findByIdAndUpdate(req.params.id, updates, { returnDocument: 'after', runValidators: true });
-  if (!job) return res.status(404).json({ error: 'Job not found' });
-  res.json(job);
 });
 
 // Delete a job by id
 router.delete('/:id', async (req, res) => {
-  if (!mongoose.isValidObjectId(req.params.id)) {
-    return res.status(404).json({ error: 'Job not found' });
+  try {
+    const job = await Job.findByIdAndDelete(req.params.id);
+    if (!job) return res.status(404).json({ error: 'Not found' });
+    res.json({ message: 'Job deleted', id: job.id });
+  } catch (err) {
+    sendError(err, res);
   }
-  const job = await Job.findByIdAndDelete(req.params.id);
-  if (!job) return res.status(404).json({ error: 'Job not found' });
-  res.json({ message: 'Job deleted', id: job.id });
 });
 
 export default router;
