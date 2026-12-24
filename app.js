@@ -1,7 +1,9 @@
 import bcrypt from 'bcryptjs';
+import cors from 'cors';
 import express from 'express';
 import jwt from 'jsonwebtoken';
 import morgan from 'morgan';
+import { corsOptions } from './middleware/corsOptions.js';
 import { requestTimer } from './middleware/logger.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { createAuthLimiter } from './middleware/rateLimit.js';
@@ -34,6 +36,8 @@ const app = express();
 
 app.use(morgan('dev'));
 app.use(requestTimer);
+// Before every route, so all answers (even errors) reach the frontend
+app.use(cors(corsOptions));
 app.use(express.json());
 
 app.get('/api/hello', (req, res) => {
