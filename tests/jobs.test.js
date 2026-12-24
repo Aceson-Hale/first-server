@@ -1,3 +1,4 @@
+import jwt from 'jsonwebtoken';
 import request from 'supertest';
 import app from '../app.js';
 import Customer from '../models/Customer.js';
@@ -8,6 +9,13 @@ import { connectTestDatabase, clearTestDatabase, closeTestDatabase } from './tes
 beforeAll(connectTestDatabase, 120000);
 afterEach(clearTestDatabase);
 afterAll(closeTestDatabase);
+
+// A made-up secret, so the tests never need the real one
+process.env.JWT_SECRET = 'test-only-secret';
+
+function createToken() {
+  return jwt.sign({ sub: 'test-user', role: 'user' }, process.env.JWT_SECRET, { expiresIn: '1h' });
+}
 
 function createCustomer() {
   return Customer.create({ name: 'Pat Smith', phone: '555-123-4567' });
@@ -23,7 +31,9 @@ test('GET /jobs returns the job with its customer filled in', async () => {
   });
 
   // Act: ask for the list of jobs
-  const response = await request(app).get('/jobs');
+  const response = await request(app)
+    .get('/jobs')
+    .set('Authorization', `Bearer ${createToken()}`);
 
   // Assert: the list holds exactly that job, with the customer's name
   expect(response.status).toBe(200);
@@ -45,7 +55,9 @@ test('GET /jobs/:id returns the correct job', async () => {
   });
 
   // Act: ask for one job by its id
-  const response = await request(app).get(`/jobs/${job.id}`);
+  const response = await request(app)
+    .get(`/jobs/${job.id}`)
+    .set('Authorization', `Bearer ${createToken()}`);
 
   // Assert: it's the job we asked for, with its customer
   expect(response.status).toBe(200);
@@ -65,7 +77,10 @@ test('POST /jobs creates a job', async () => {
   };
 
   // Act: send the new job
-  const response = await request(app).post('/jobs').send(newJob);
+  const response = await request(app)
+    .post('/jobs')
+    .set('Authorization', `Bearer ${createToken()}`)
+    .send(newJob);
 
   // Assert: the reply matches what was sent, and the job has an id
   expect(response.status).toBe(201);
@@ -80,7 +95,10 @@ test('POST /jobs without a description returns 400', async () => {
   const incompleteJob = { customer: customer.id, address: '123 Main St' };
 
   // Act: send the incomplete job
-  const response = await request(app).post('/jobs').send(incompleteJob);
+  const response = await request(app)
+    .post('/jobs')
+    .set('Authorization', `Bearer ${createToken()}`)
+    .send(incompleteJob);
 
   // Assert: the error names the missing field, and nothing was saved
   expect(response.status).toBe(400);

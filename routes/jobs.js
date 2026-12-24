@@ -1,4 +1,5 @@
 import express from 'express';
+import { requireAuth } from '../middleware/auth.js';
 import Customer from '../models/Customer.js';
 import Job from '../models/Job.js';
 import { checkText } from '../utils/checkText.js';
@@ -60,7 +61,7 @@ function findJobProblem(fields, required = []) {
 }
 
 // List jobs. Optional query: paid, sort (like price or -price), page and limit
-router.get('/', async (req, res) => {
+router.get('/', requireAuth, async (req, res) => {
   try {
     const filter = {};
     // Query values are strings, so turn paid into a real boolean
@@ -84,7 +85,7 @@ router.get('/', async (req, res) => {
 });
 
 // Get one job by id
-router.get('/:id', async (req, res) => {
+router.get('/:id', requireAuth, async (req, res) => {
   try {
     const job = await Job.findById(req.params.id).populate('customer');
     if (!job) return res.status(404).json({ error: 'Not found' });
@@ -95,7 +96,7 @@ router.get('/:id', async (req, res) => {
 });
 
 // Create a job
-router.post('/', async (req, res) => {
+router.post('/', requireAuth, async (req, res) => {
   try {
     const fields = pickJobFields(req.body);
     const problem = findJobProblem(fields, ['customer', 'description', 'address']);
@@ -111,7 +112,7 @@ router.post('/', async (req, res) => {
 });
 
 // Update a job by id
-router.put('/:id', async (req, res) => {
+router.put('/:id', requireAuth, async (req, res) => {
   try {
     const updates = pickJobFields(req.body);
     if (Object.keys(updates).length === 0) {
@@ -132,7 +133,7 @@ router.put('/:id', async (req, res) => {
 });
 
 // Delete a job by id
-router.delete('/:id', async (req, res) => {
+router.delete('/:id', requireAuth, async (req, res) => {
   try {
     const job = await Job.findByIdAndDelete(req.params.id);
     if (!job) return res.status(404).json({ error: 'Not found' });
