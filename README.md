@@ -1,6 +1,6 @@
 # Handyman Job Tracker API
 
-A REST API for keeping track of handyman customers and the jobs they need done. Built with Express 5, MongoDB and Mongoose.
+A REST API for keeping track of handyman customers and the jobs they need done. Built with Express 5, MongoDB and Mongoose. Users sign up and log in to get a token, which every customer and job route requires.
 
 ## Setup
 
@@ -14,14 +14,21 @@ You need [Node.js](https://nodejs.org) 24 or newer and a MongoDB database, such 
    npm install
    ```
 
-2. Create a file named `.env` in the project folder, using your own connection string:
+2. Create a file named `.env` in the project folder, using your own values:
 
    ```
    PORT=4000
    MONGODB_URI=your-mongodb-connection-string
+   JWT_SECRET=a-long-random-value
    ```
 
-   Git ignores this file. Never commit it, because it contains your database password.
+   `JWT_SECRET` signs the login tokens. This command prints a random value to use:
+
+   ```
+   node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
+   ```
+
+   Git ignores this file. Never commit it, because it contains your database password and token secret.
 
 3. Start the server:
 
@@ -35,17 +42,43 @@ If you use Atlas and the database routes return a 500 error, check that your cur
 
 ## Routes
 
-| Method | URL | What it does |
-|---|---|---|
-| GET | `/api/hello` | Check that the server is running |
-| GET | `/customers` | List all customers |
-| POST | `/customers` | Create a customer |
-| DELETE | `/customers/:id` | Delete a customer who has no jobs |
-| GET | `/jobs` | List jobs with their customers |
-| GET | `/jobs/:id` | Get one job with its customer |
-| POST | `/jobs` | Create a job |
-| PUT | `/jobs/:id` | Update the fields you send |
-| DELETE | `/jobs/:id` | Delete a job |
+| Method | URL | What it does | Token needed |
+|---|---|---|---|
+| GET | `/api/hello` | Check that the server is running | No |
+| POST | `/signup` | Create an account | No |
+| POST | `/login` | Log in and get a token | No |
+| GET | `/customers` | List all customers | Yes |
+| POST | `/customers` | Create a customer | Yes |
+| DELETE | `/customers/:id` | Delete a customer who has no jobs | Yes |
+| GET | `/jobs` | List jobs with their customers | Yes |
+| GET | `/jobs/:id` | Get one job with its customer | Yes |
+| POST | `/jobs` | Create a job | Yes |
+| PUT | `/jobs/:id` | Update the fields you send | Yes |
+| DELETE | `/jobs/:id` | Delete a job | Yes |
+
+### Logging in
+
+1. Create an account with `POST /signup`. Passwords need at least 8 characters.
+
+   ```json
+   {
+     "email": "pat@example.com",
+     "password": "example-password",
+     "name": "Pat Smith"
+   }
+   ```
+
+2. Send the same email and password to `POST /login`. The response contains a `token` and your user details.
+
+3. Send the token in the `Authorization` header of every request that needs one:
+
+   ```
+   Authorization: Bearer your-token
+   ```
+
+Tokens last one hour. After that, log in again to get a new one.
+
+Any logged-in user can see and change all customers and jobs. The API doesn't check who owns a record or what role a user has yet.
 
 ### Filtering, sorting and pages
 
@@ -104,8 +137,9 @@ Errors come back as JSON, like `{ "error": "Description is required" }`.
 | Code | Meaning |
 |---|---|
 | 400 | Missing or invalid data, a badly formed ID, or broken JSON |
+| 401 | The token is missing, invalid or expired, or the email or password is wrong |
 | 404 | No record has that ID |
-| 409 | The customer still has jobs, so they can't be deleted |
+| 409 | The email is already registered, or the customer still has jobs and can't be deleted |
 | 500 | Something went wrong on the server |
 
 ## Tests
@@ -114,16 +148,16 @@ Errors come back as JSON, like `{ "error": "Description is required" }`.
 npm test
 ```
 
-The tests use Jest and Supertest with a temporary database, so they never touch your real data and don't need a `.env` file. The first run downloads MongoDB (nearly 900 MB on Windows), so it can take a while. If it times out, run it again.
+The tests cover the job routes. They use Jest and Supertest with a temporary database, so they never touch your real data and don't need a `.env` file. The first run downloads MongoDB (nearly 900 MB on Windows), so it can take a while. If it times out, run it again.
 
 ## Project structure
 
 ```
-app.js        Builds the Express app
+app.js        Builds the Express app, with the signup and login routes
 server.js     Connects to the database and starts the server
 config/       Settings and database connection
-middleware/   Request logging and error handling
-models/       Customer and Job schemas
+middleware/   Token checking, request logging and error handling
+models/       Customer, Job and User schemas
 routes/       Customer and job routes
 tests/        Automated tests
 utils/        Shared helpers
