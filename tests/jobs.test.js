@@ -22,7 +22,7 @@ function createToken() {
 }
 
 function createCustomer() {
-  return Customer.create({ name: 'Pat Smith', phone: '555-123-4567' });
+  return Customer.create({ userId: OWNER_ID, name: 'Pat Smith', phone: '555-123-4567' });
 }
 
 test('GET /jobs returns the job with its customer filled in', async () => {

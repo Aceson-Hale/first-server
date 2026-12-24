@@ -53,14 +53,15 @@ If you use Atlas and the database routes return a 500 error, check that your cur
 | GET | `/api/hello` | Check that the server is running | No |
 | POST | `/signup` | Create an account | No |
 | POST | `/login` | Log in and get a token | No |
-| GET | `/customers` | List all customers | Yes |
+| GET | `/customers` | List your customers | Yes |
 | POST | `/customers` | Create a customer | Yes |
-| DELETE | `/customers/:id` | Delete a customer who has no jobs | Yes |
+| DELETE | `/customers/:id` | Delete one of your customers who has no jobs | Yes |
 | GET | `/jobs` | List your jobs with their customers | Yes |
 | GET | `/jobs/:id` | Get one of your jobs with its customer | Yes |
 | POST | `/jobs` | Create a job | Yes |
 | PUT | `/jobs/:id` | Update the fields you send on one of your jobs | Yes |
 | DELETE | `/jobs/:id` | Delete one of your jobs | Yes |
+| GET | `/api/weather?city=Provo` | Get a city's current weather | No |
 
 ### Logging in
 
@@ -84,13 +85,13 @@ If you use Atlas and the database routes return a 500 error, check that your cur
 
 Tokens last one hour. After that, log in again to get a new one.
 
-Each IP address can try `POST /login` 5 times per minute, and `POST /signup` 5 times per minute. After that, the API returns a 429 error until the minute is up.
+Each IP address can try `POST /login` 5 times per minute, and `POST /signup` 5 times per minute. `GET /api/weather` allows 10 requests per minute. After that, the API returns a 429 error until the minute is up.
 
 ### Who can see what
 
-Each job belongs to the user who created it. Only that user can view, update or delete it. The API sets the owner (`userId`) from the token and ignores any `userId` in the request body.
+Each job and customer belongs to the user who created it. Only that user can see or change it, and a job can only use one of your own customers. The API sets the owner (`userId`) from the token and ignores any `userId` in the request body.
 
-Customers are shared: any logged-in user can view and add them, and delete those who have no jobs. The API doesn't check a user's role yet.
+The API doesn't check a user's role yet.
 
 ### Filtering, sorting and pages
 
@@ -134,7 +135,7 @@ Both fields are required.
 
 | Field | Required | Rules |
 |---|---|---|
-| `customer` | Yes | The `_id` of an existing customer |
+| `customer` | Yes | The `_id` of one of your customers |
 | `description` | Yes | Up to 200 characters |
 | `address` | Yes | Up to 200 characters |
 | `status` | No | `quoted` (default), `scheduled`, `done` or `canceled` |
@@ -150,11 +151,12 @@ Errors come back as JSON, like `{ "error": "Description is required" }`.
 |---|---|
 | 400 | Missing or invalid data, a badly formed ID, or broken JSON |
 | 401 | The token is missing, invalid or expired, or the email or password is wrong |
-| 403 | The job belongs to another user |
+| 403 | The job or customer belongs to another user |
 | 404 | No record has that ID |
 | 409 | The email is already registered, or the customer still has jobs and can't be deleted |
-| 429 | Too many login or signup attempts. Try again in a minute |
+| 429 | Too many login, signup or weather requests. Try again in a minute |
 | 500 | Something went wrong on the server |
+| 502 | The weather service failed or didn't respond |
 
 ## Tests
 
@@ -162,7 +164,7 @@ Errors come back as JSON, like `{ "error": "Description is required" }`.
 npm test
 ```
 
-The tests cover signup, login, token checks, CORS, job ownership and the main job routes. They use Jest and Supertest with a temporary database, so they never touch your real data and don't need a `.env` file. The first run downloads MongoDB (nearly 900 MB on Windows), so it can take a while. If it times out, run it again.
+The tests cover signup, login, token checks, CORS, job and customer ownership, the weather route and the main job routes. They use Jest and Supertest with a temporary database, so they never touch your real data and don't need a `.env` file. The first run downloads MongoDB (nearly 900 MB on Windows), so it can take a while. If it times out, run it again.
 
 ## Project structure
 
@@ -170,9 +172,9 @@ The tests cover signup, login, token checks, CORS, job ownership and the main jo
 app.js        Builds the Express app, with the signup and login routes
 server.js     Connects to the database and starts the server
 config/       Settings and database connection
-middleware/   Token checking, allowed website (CORS), login limits, request logging and error handling
+middleware/   Token checking, allowed website (CORS), request limits, request logging and error handling
 models/       Customer, Job and User schemas
 routes/       Customer, job and weather routes, and the auth tests
-tests/        Job tests and the temporary test database
+tests/        Job, customer, CORS and weather tests, and the temporary test database
 utils/        Shared helpers
 ```

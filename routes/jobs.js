@@ -105,7 +105,8 @@ router.post('/', requireAuth, async (req, res) => {
     const fields = pickJobFields(req.body);
     const problem = findJobProblem(fields, ['customer', 'description', 'address']);
     if (problem) return res.status(400).json({ error: problem });
-    if (!(await Customer.exists({ _id: fields.customer }))) {
+    // Someone else's customer gets the same answer as one that doesn't exist
+    if (!(await Customer.exists({ _id: fields.customer, userId: req.user.sub }))) {
       return res.status(400).json({ error: 'Customer not found' });
     }
     // The owner comes from the verified token, never from the request body
@@ -132,7 +133,7 @@ router.put('/:id', requireAuth, async (req, res) => {
     }
     const problem = findJobProblem(updates);
     if (problem) return res.status(400).json({ error: problem });
-    if (updates.customer && !(await Customer.exists({ _id: updates.customer }))) {
+    if (updates.customer && !(await Customer.exists({ _id: updates.customer, userId: req.user.sub }))) {
       return res.status(400).json({ error: 'Customer not found' });
     }
     // Updates skip the model's rules unless runValidators is on

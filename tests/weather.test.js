@@ -77,3 +77,20 @@ test('a network error returns 502 and never shows the key', async () => {
   expect(response.status).toBe(502);
   expect(response.body).toEqual({ error: 'Weather service did not respond' });
 });
+
+test('the 11th request in a minute gets a 429', async () => {
+  // The limit is off during tests, so turn it on for this one
+  process.env.NODE_ENV = 'development';
+  try {
+    for (let i = 0; i < 10; i++) {
+      expect((await request(app).get('/api/weather')).status).toBe(400);
+    }
+    const response = await request(app).get('/api/weather?city=Provo');
+
+    expect(response.status).toBe(429);
+    expect(response.body).toEqual({ error: 'Too many weather checks. Please try again in a minute.' });
+    expect(global.fetch).not.toHaveBeenCalled();
+  } finally {
+    process.env.NODE_ENV = 'test';
+  }
+});

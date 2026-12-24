@@ -1,4 +1,5 @@
 import express from 'express';
+import { createWeatherLimiter } from '../middleware/rateLimit.js';
 
 const router = express.Router();
 
@@ -6,7 +7,7 @@ const WEATHER_URL = 'https://api.openweathermap.org/data/2.5/weather';
 const TIMEOUT_MS = 5000;
 
 // Get the current weather for a city: GET /api/weather?city=Provo
-router.get('/', async (req, res) => {
+router.get('/', createWeatherLimiter(), async (req, res) => {
   const city = typeof req.query.city === 'string' ? req.query.city.trim() : '';
   if (!city) return res.status(400).json({ error: 'city is required' });
 

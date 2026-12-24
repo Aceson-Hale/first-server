@@ -67,7 +67,7 @@ test("DELETE /jobs/:id returns 403 for another user's job, and the job still exi
   await signUp('b@example.com');
   const loginA = await logIn('a@example.com');
   const loginB = await logIn('b@example.com');
-  const customer = await Customer.create({ name: 'Pat Smith', phone: '555-123-4567' });
+  const customer = await Customer.create({ userId: userA.body.id, name: 'Pat Smith', phone: '555-123-4567' });
   const created = await request(app)
     .post('/jobs')
     .set('Authorization', `Bearer ${loginA.body.token}`)
