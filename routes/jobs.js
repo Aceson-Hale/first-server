@@ -1,9 +1,13 @@
+import { randomUUID } from 'node:crypto';
 import express from 'express';
 import { requireAuth } from '../middleware/auth.js';
+import { receiveImage, WRONG_TYPE_MESSAGE } from '../middleware/upload.js';
 import Customer from '../models/Customer.js';
 import Job from '../models/Job.js';
 import { checkText } from '../utils/checkText.js';
+import { detectImageType } from '../utils/imageType.js';
 import { sendError } from '../utils/sendError.js';
+import { storeFile } from '../utils/storeFile.js';
 
 const router = express.Router();
 
@@ -140,6 +144,38 @@ router.put('/:id', requireAuth, async (req, res) => {
     const job = await Job.findByIdAndUpdate(req.params.id, updates, { returnDocument: 'after', runValidators: true });
     if (!job) return res.status(404).json({ error: 'Not found' });
     res.json(job);
+  } catch (err) {
+    sendError(err, res);
+  }
+});
+
+// Stops the request unless the job exists and belongs to the current user
+async function requireOwnJob(req, res, next) {
+  try {
+    const job = await Job.findById(req.params.id);
+    if (!job) return res.status(404).json({ error: 'Not found' });
+    if (String(job.userId) !== req.user.sub) {
+      return res.status(403).json({ error: 'You do not have access to this job' });
+    }
+    next();
+  } catch (err) {
+    sendError(err, res);
+  }
+}
+
+// Add or replace a job's photo. The owner is checked before the file is read.
+router.post('/:id/image', requireAuth, requireOwnJob, receiveImage, async (req, res) => {
+  try {
+    if (!req.file) return res.status(400).json({ error: 'No file was sent' });
+    const type = detectImageType(req.file.buffer);
+    if (!type) return res.status(400).json({ error: WRONG_TYPE_MESSAGE });
+
+    // A new random name, so the uploaded file's own name is never used
+    const imageUrl = await storeFile(req.file.buffer, `${randomUUID()}.${type}`);
+    // Only the URL goes in the database, never the file
+    const job = await Job.findByIdAndUpdate(req.params.id, { imageUrl }, { returnDocument: 'after', runValidators: true });
+    if (!job) return res.status(404).json({ error: 'Not found' });
+    res.status(200).json(job);
   } catch (err) {
     sendError(err, res);
   }

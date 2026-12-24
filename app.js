@@ -13,6 +13,7 @@ import weatherRouter from './routes/weather.js';
 import User from './models/User.js';
 import { checkText } from './utils/checkText.js';
 import { sendError } from './utils/sendError.js';
+import { UPLOADS_DIR } from './utils/storeFile.js';
 
 // Something, an @, something, a dot, something, with no spaces
 const EMAIL_FORMAT = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -101,6 +102,11 @@ app.post('/login', createAuthLimiter(), async (req, res) => {
 app.use('/customers', customersRouter);
 app.use('/jobs', jobsRouter);
 app.use('/api/weather', weatherRouter);
+
+// Job photos. "nosniff" stops a browser from treating a file as anything but an image.
+app.use('/uploads', express.static(UPLOADS_DIR, {
+  setHeaders: (res) => res.set('X-Content-Type-Options', 'nosniff'),
+}));
 
 // Error handler: must stay after all routes
 app.use(errorHandler);

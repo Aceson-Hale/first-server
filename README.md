@@ -61,6 +61,7 @@ If you use Atlas and the database routes return a 500 error, check that your cur
 | POST | `/jobs` | Create a job | Yes |
 | PUT | `/jobs/:id` | Update the fields you send on one of your jobs | Yes |
 | DELETE | `/jobs/:id` | Delete one of your jobs | Yes |
+| POST | `/jobs/:id/image` | Add or replace a photo on one of your jobs | Yes |
 | GET | `/api/weather?city=Provo` | Get a city's current weather | No |
 
 ### Logging in
@@ -105,6 +106,12 @@ The API doesn't check a user's role yet.
 | `limit` | `?limit=10` | 20 (maximum 100) |
 
 Combine them with `&`, like `/jobs?paid=false&sort=-price&limit=10`.
+
+### Job photos
+
+Send the photo to `POST /jobs/:id/image` as form-data, in a file field named `image`. It must be a PNG, JPG or WEBP image of up to 5 MB.
+
+The file is saved in the `uploads` folder, which Git ignores. The job stores only its address in `imageUrl`, like `/uploads/a-random-name.jpg`. Anyone who has that address can open the photo without logging in.
 
 ## Data
 
@@ -164,7 +171,7 @@ Errors come back as JSON, like `{ "error": "Description is required" }`.
 npm test
 ```
 
-The tests cover signup, login, token checks, CORS, job and customer ownership, the weather route and the main job routes. They use Jest and Supertest with a temporary database, so they never touch your real data and don't need a `.env` file. The first run downloads MongoDB (nearly 900 MB on Windows), so it can take a while. If it times out, run it again.
+The tests cover signup, login, token checks, CORS, job and customer ownership, job photos, the weather route and the main job routes. They use Jest and Supertest with a temporary database, so they never touch your real data and don't need a `.env` file. The first run downloads MongoDB (nearly 900 MB on Windows), so it can take a while. If it times out, run it again.
 
 ## Project structure
 
@@ -172,9 +179,9 @@ The tests cover signup, login, token checks, CORS, job and customer ownership, t
 app.js        Builds the Express app, with the signup and login routes
 server.js     Connects to the database and starts the server
 config/       Settings and database connection
-middleware/   Token checking, allowed website (CORS), request limits, request logging and error handling
+middleware/   Token checking, allowed website (CORS), request limits, photo uploads, request logging and error handling
 models/       Customer, Job and User schemas
 routes/       Customer, job and weather routes, and the auth tests
-tests/        Job, customer, CORS and weather tests, and the temporary test database
+tests/        Job, customer, photo, CORS and weather tests, and the temporary test database
 utils/        Shared helpers
 ```

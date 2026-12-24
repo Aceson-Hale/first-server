@@ -40,6 +40,10 @@ const jobSchema = new mongoose.Schema(
     scheduledDate: {
       type: Date,
     },
+    // Where the job's photo is, not the photo itself
+    imageUrl: {
+      type: String,
+    },
   },
   { timestamps: true }
 );
