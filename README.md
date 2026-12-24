@@ -78,6 +78,8 @@ If you use Atlas and the database routes return a 500 error, check that your cur
 
 Tokens last one hour. After that, log in again to get a new one.
 
+Each IP address can try `POST /login` 5 times per minute, and `POST /signup` 5 times per minute. After that, the API returns a 429 error until the minute is up.
+
 ### Who can see what
 
 Each job belongs to the user who created it. Only that user can view, update or delete it. The API sets the owner (`userId`) from the token and ignores any `userId` in the request body.
@@ -145,6 +147,7 @@ Errors come back as JSON, like `{ "error": "Description is required" }`.
 | 403 | The job belongs to another user |
 | 404 | No record has that ID |
 | 409 | The email is already registered, or the customer still has jobs and can't be deleted |
+| 429 | Too many login or signup attempts. Try again in a minute |
 | 500 | Something went wrong on the server |
 
 ## Tests
@@ -153,7 +156,7 @@ Errors come back as JSON, like `{ "error": "Description is required" }`.
 npm test
 ```
 
-The tests cover the job routes. They use Jest and Supertest with a temporary database, so they never touch your real data and don't need a `.env` file. The first run downloads MongoDB (nearly 900 MB on Windows), so it can take a while. If it times out, run it again.
+The tests cover signup, login, token checks, job ownership and the main job routes. They use Jest and Supertest with a temporary database, so they never touch your real data and don't need a `.env` file. The first run downloads MongoDB (nearly 900 MB on Windows), so it can take a while. If it times out, run it again.
 
 ## Project structure
 
@@ -161,9 +164,9 @@ The tests cover the job routes. They use Jest and Supertest with a temporary dat
 app.js        Builds the Express app, with the signup and login routes
 server.js     Connects to the database and starts the server
 config/       Settings and database connection
-middleware/   Token checking, request logging and error handling
+middleware/   Token checking, login limits, request logging and error handling
 models/       Customer, Job and User schemas
-routes/       Customer and job routes
-tests/        Automated tests
+routes/       Customer and job routes, and the auth tests
+tests/        Job tests and the temporary test database
 utils/        Shared helpers
 ```
