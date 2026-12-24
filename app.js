@@ -4,6 +4,7 @@ import jwt from 'jsonwebtoken';
 import morgan from 'morgan';
 import { requestTimer } from './middleware/logger.js';
 import { errorHandler } from './middleware/errorHandler.js';
+import { createAuthLimiter } from './middleware/rateLimit.js';
 import customersRouter from './routes/customers.js';
 import jobsRouter from './routes/jobs.js';
 import User from './models/User.js';
@@ -40,7 +41,7 @@ app.get('/api/hello', (req, res) => {
 });
 
 // Create a user account
-app.post('/signup', async (req, res) => {
+app.post('/signup', createAuthLimiter(), async (req, res) => {
   try {
     // Take only these fields, so a caller can't set their own role
     const { email, password, name } = req.body ?? {};
@@ -63,7 +64,7 @@ app.post('/signup', async (req, res) => {
 });
 
 // Log in and get a token
-app.post('/login', async (req, res) => {
+app.post('/login', createAuthLimiter(), async (req, res) => {
   try {
     const { email, password } = req.body ?? {};
     if (typeof email !== 'string' || typeof password !== 'string') {
