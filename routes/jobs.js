@@ -60,10 +60,10 @@ function findJobProblem(fields, required = []) {
   return null;
 }
 
-// List jobs. Optional query: paid, sort (like price or -price), page and limit
+// List the current user's jobs. Optional query: paid, sort (like price or -price), page and limit
 router.get('/', requireAuth, async (req, res) => {
   try {
-    const filter = {};
+    const filter = { userId: req.user.sub };
     // Query values are strings, so turn paid into a real boolean
     if (req.query.paid !== undefined) filter.paid = req.query.paid === 'true';
 
@@ -84,11 +84,15 @@ router.get('/', requireAuth, async (req, res) => {
   }
 });
 
-// Get one job by id
+// Get one of the current user's jobs by id
 router.get('/:id', requireAuth, async (req, res) => {
   try {
     const job = await Job.findById(req.params.id).populate('customer');
     if (!job) return res.status(404).json({ error: 'Not found' });
+    // userId is a database id and sub is text, so compare them both as text
+    if (String(job.userId) !== req.user.sub) {
+      return res.status(403).json({ error: 'You do not have access to this job' });
+    }
     res.status(200).json(job);
   } catch (err) {
     sendError(err, res);
@@ -104,16 +108,24 @@ router.post('/', requireAuth, async (req, res) => {
     if (!(await Customer.exists({ _id: fields.customer }))) {
       return res.status(400).json({ error: 'Customer not found' });
     }
-    const job = await Job.create(fields);
+    // The owner comes from the verified token, never from the request body
+    const job = await Job.create({ ...fields, userId: req.user.sub });
     res.status(201).json(job);
   } catch (err) {
     sendError(err, res);
   }
 });
 
-// Update a job by id
+// Update one of the current user's jobs by id
 router.put('/:id', requireAuth, async (req, res) => {
   try {
+    // Check who owns the job before changing anything
+    const existingJob = await Job.findById(req.params.id);
+    if (!existingJob) return res.status(404).json({ error: 'Not found' });
+    if (String(existingJob.userId) !== req.user.sub) {
+      return res.status(403).json({ error: 'You do not have access to this job' });
+    }
+
     const updates = pickJobFields(req.body);
     if (Object.keys(updates).length === 0) {
       return res.status(400).json({ error: 'Provide at least one field to update' });
@@ -132,11 +144,16 @@ router.put('/:id', requireAuth, async (req, res) => {
   }
 });
 
-// Delete a job by id
+// Delete one of the current user's jobs by id
 router.delete('/:id', requireAuth, async (req, res) => {
   try {
-    const job = await Job.findByIdAndDelete(req.params.id);
+    // Check who owns the job before deleting it
+    const job = await Job.findById(req.params.id);
     if (!job) return res.status(404).json({ error: 'Not found' });
+    if (String(job.userId) !== req.user.sub) {
+      return res.status(403).json({ error: 'You do not have access to this job' });
+    }
+    await job.deleteOne();
     res.json({ message: 'Job deleted', id: job.id });
   } catch (err) {
     sendError(err, res);

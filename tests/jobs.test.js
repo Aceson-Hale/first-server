@@ -1,4 +1,5 @@
 import jwt from 'jsonwebtoken';
+import mongoose from 'mongoose';
 import request from 'supertest';
 import app from '../app.js';
 import Customer from '../models/Customer.js';
@@ -13,8 +14,11 @@ afterAll(closeTestDatabase);
 // A made-up secret, so the tests never need the real one
 process.env.JWT_SECRET = 'test-only-secret';
 
+// The made-up user who owns the test jobs
+const OWNER_ID = new mongoose.Types.ObjectId().toString();
+
 function createToken() {
-  return jwt.sign({ sub: 'test-user', role: 'user' }, process.env.JWT_SECRET, { expiresIn: '1h' });
+  return jwt.sign({ sub: OWNER_ID, role: 'user' }, process.env.JWT_SECRET, { expiresIn: '1h' });
 }
 
 function createCustomer() {
@@ -25,6 +29,7 @@ test('GET /jobs returns the job with its customer filled in', async () => {
   // Arrange: save a customer and a job for them
   const customer = await createCustomer();
   const job = await Job.create({
+    userId: OWNER_ID,
     customer: customer.id,
     description: 'Fix leaky faucet',
     address: '123 Main St',
@@ -47,8 +52,14 @@ test('GET /jobs returns the job with its customer filled in', async () => {
 test('GET /jobs/:id returns the correct job', async () => {
   // Arrange: save two jobs, so returning the wrong one would be noticed
   const customer = await createCustomer();
-  await Job.create({ customer: customer.id, description: 'Paint fence', address: '9 Oak Ave' });
+  await Job.create({
+    userId: OWNER_ID,
+    customer: customer.id,
+    description: 'Paint fence',
+    address: '9 Oak Ave',
+  });
   const job = await Job.create({
+    userId: OWNER_ID,
     customer: customer.id,
     description: 'Fix leaky faucet',
     address: '123 Main St',

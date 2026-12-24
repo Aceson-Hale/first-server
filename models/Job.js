@@ -2,6 +2,12 @@ import mongoose from 'mongoose';
 
 const jobSchema = new mongoose.Schema(
   {
+    // The user who owns this job
+    userId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      required: true,
+    },
     customer: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Customer',

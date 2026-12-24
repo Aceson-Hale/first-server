@@ -50,11 +50,11 @@ If you use Atlas and the database routes return a 500 error, check that your cur
 | GET | `/customers` | List all customers | Yes |
 | POST | `/customers` | Create a customer | Yes |
 | DELETE | `/customers/:id` | Delete a customer who has no jobs | Yes |
-| GET | `/jobs` | List jobs with their customers | Yes |
-| GET | `/jobs/:id` | Get one job with its customer | Yes |
+| GET | `/jobs` | List your jobs with their customers | Yes |
+| GET | `/jobs/:id` | Get one of your jobs with its customer | Yes |
 | POST | `/jobs` | Create a job | Yes |
-| PUT | `/jobs/:id` | Update the fields you send | Yes |
-| DELETE | `/jobs/:id` | Delete a job | Yes |
+| PUT | `/jobs/:id` | Update the fields you send on one of your jobs | Yes |
+| DELETE | `/jobs/:id` | Delete one of your jobs | Yes |
 
 ### Logging in
 
@@ -78,7 +78,11 @@ If you use Atlas and the database routes return a 500 error, check that your cur
 
 Tokens last one hour. After that, log in again to get a new one.
 
-Any logged-in user can see and change all customers and jobs. The API doesn't check who owns a record or what role a user has yet.
+### Who can see what
+
+Each job belongs to the user who created it. Only that user can view, update or delete it. The API sets the owner (`userId`) from the token and ignores any `userId` in the request body.
+
+Customers are shared: any logged-in user can view and add them, and delete those who have no jobs. The API doesn't check a user's role yet.
 
 ### Filtering, sorting and pages
 
@@ -138,6 +142,7 @@ Errors come back as JSON, like `{ "error": "Description is required" }`.
 |---|---|
 | 400 | Missing or invalid data, a badly formed ID, or broken JSON |
 | 401 | The token is missing, invalid or expired, or the email or password is wrong |
+| 403 | The job belongs to another user |
 | 404 | No record has that ID |
 | 409 | The email is already registered, or the customer still has jobs and can't be deleted |
 | 500 | Something went wrong on the server |
