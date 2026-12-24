@@ -9,6 +9,7 @@ import { errorHandler } from './middleware/errorHandler.js';
 import { createAuthLimiter } from './middleware/rateLimit.js';
 import customersRouter from './routes/customers.js';
 import jobsRouter from './routes/jobs.js';
+import weatherRouter from './routes/weather.js';
 import User from './models/User.js';
 import { checkText } from './utils/checkText.js';
 import { sendError } from './utils/sendError.js';
@@ -99,6 +100,7 @@ app.post('/login', createAuthLimiter(), async (req, res) => {
 
 app.use('/customers', customersRouter);
 app.use('/jobs', jobsRouter);
+app.use('/api/weather', weatherRouter);
 
 // Error handler: must stay after all routes
 app.use(errorHandler);

@@ -21,7 +21,10 @@ You need [Node.js](https://nodejs.org) 24 or newer and a MongoDB database, such 
    MONGODB_URI=your-mongodb-connection-string
    JWT_SECRET=a-long-random-value
    CLIENT_URL=http://localhost:3000
+   OWM_KEY=your-openweathermap-key
    ```
+
+   `OWM_KEY` is a free key from [OpenWeatherMap](https://openweathermap.org/api), used by `GET /api/weather?city=Provo`. That route needs no login. A new key can take a while to start working.
 
    `CLIENT_URL` is the one website whose browser code may call this API (CORS). It must match the frontend's address exactly, with no slash at the end. The default is `http://localhost:3000`.
 
@@ -31,7 +34,7 @@ You need [Node.js](https://nodejs.org) 24 or newer and a MongoDB database, such 
    node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
    ```
 
-   Git ignores this file. Never commit it, because it contains your database password and token secret.
+   Git ignores this file. Never commit it, because it contains your database password, token secret and weather key.
 
 3. Start the server:
 
@@ -169,7 +172,7 @@ server.js     Connects to the database and starts the server
 config/       Settings and database connection
 middleware/   Token checking, allowed website (CORS), login limits, request logging and error handling
 models/       Customer, Job and User schemas
-routes/       Customer and job routes, and the auth tests
+routes/       Customer, job and weather routes, and the auth tests
 tests/        Job tests and the temporary test database
 utils/        Shared helpers
 ```
